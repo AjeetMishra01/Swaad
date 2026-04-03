@@ -22,7 +22,9 @@ import Notifications from './pages/customer/Notifications';
 import HelpSupport from './pages/customer/HelpSupport';
 import ReferralProgram from './pages/customer/ReferralProgram';
 import Checkout from './pages/customer/Checkout';
+import MenuManager from './pages/maker/MenuManager';
 import MakerDashboard from './pages/maker/MakerDashboard';
+import MakerOrders from './pages/maker/MakerOrders';
 import DeliveryDashboard from './pages/delivery/DeliveryDashboard';
 
 function App() {
@@ -54,9 +56,9 @@ function App() {
 
             {/* Maker Routes */}
             <Route path="/maker/dashboard" element={<MakerDashboard />} />
-            <Route path="/maker/menu" element={<Typography>Menu Management</Typography>} />
-            <Route path="/maker/orders" element={<Typography>Orders & Prep</Typography>} />
-            <Route path="/maker/subscribers" element={<Typography>Subscribers</Typography>} />
+            <Route path="/maker/menu" element={<MenuManager />} />
+            <Route path="/maker/orders" element={<MakerOrders />} />
+            <Route path="/maker/subscribers" element={<MakerOrders />} />
 
             {/* Delivery Routes */}
             <Route path="/delivery/dashboard" element={<DeliveryDashboard />} />

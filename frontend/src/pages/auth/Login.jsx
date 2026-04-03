@@ -1,16 +1,38 @@
-import React from 'react';
-import { Container, Typography, Button, Box, Paper, Stack } from '@mui/material';
+import React, { useState } from 'react';
+import { Container, Typography, Button, Box, Paper, Stack, TextField } from '@mui/material';
 import ParticlesComponent from '../../components/ui/Particles';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
 const Login = () => {
-    const { dummyLogin, user } = useAuth();
+    const { login, user } = useAuth();
     const navigate = useNavigate();
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
 
-    const handleLogin = (role) => {
-        dummyLogin(role);
-        navigate(`/${role}/dashboard`);
+    const handleLogin = async (e) => {
+        e.preventDefault();
+        try {
+            const response = await fetch('http://localhost:5000/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ email, password }),
+            });
+            
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                login(data.user, data.token);
+                navigate(`/${data.user.role}/dashboard`);
+            } else {
+                alert(data.message || 'Login failed');
+            }
+        } catch (error) {
+            console.error('Login error:', error);
+            alert('An error occurred during login');
+        }
     };
 
     if (user) {
@@ -41,23 +63,39 @@ const Login = () => {
                 className="absolute inset-0 z-0"
             />
             <Container maxWidth="sm" sx={{ position: 'relative', zIndex: 1, pt: 8 }}>
-                <Paper elevation={3} sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography variant="h4" gutterBottom>Login to Swaad</Typography>
+                <Paper elevation={3} sx={{ p: 4, textAlign: 'center', borderRadius: '16px' }}>
+                    <Typography variant="h4" gutterBottom sx={{ fontWeight: 700 }}>Login to Swaad</Typography>
                     <Typography variant="body1" color="textSecondary" paragraph>
-                        Select a role to simulate login (Demo Mode)
+                        Enter your credentials to access your account
                     </Typography>
 
-                    <Stack spacing={2} sx={{ mt: 4 }}>
-                        <Button variant="contained" color="primary" size="large" onClick={() => handleLogin('customer')}>
-                            Login as Customer
-                        </Button>
-                        <Button variant="contained" color="secondary" size="large" onClick={() => handleLogin('maker')}>
-                            Login as Food Maker
-                        </Button>
-                        <Button variant="contained" color="info" size="large" onClick={() => handleLogin('delivery')}>
-                            Login as Delivery Partner
-                        </Button>
-                    </Stack>
+                    <form onSubmit={handleLogin}>
+                        <Stack spacing={2} sx={{ mt: 4 }}>
+                            <TextField 
+                                label="Email Address" 
+                                type="email" 
+                                variant="outlined" 
+                                fullWidth 
+                                required 
+                                value={email} 
+                                onChange={(e) => setEmail(e.target.value)} 
+                            />
+                            <TextField 
+                                label="Password" 
+                                type="password" 
+                                variant="outlined" 
+                                fullWidth 
+                                required 
+                                value={password} 
+                                onChange={(e) => setPassword(e.target.value)} 
+                            />
+
+                            <Button type="submit" variant="contained" color="primary" size="large" sx={{ mt: 2, borderRadius: '8px', py: 1.5 }}>
+                                Login
+                            </Button>
+                        </Stack>
+                    </form>
+
                     <Box sx={{ mt: 3 }}>
                         <Typography variant="body2" color="textSecondary">
                             Don't have an account?

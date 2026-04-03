@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     Box,
     Container,
@@ -17,6 +17,7 @@ import {
     Badge,
     BottomNavigation,
     BottomNavigationAction,
+    CircularProgress,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
@@ -30,74 +31,95 @@ import PersonIcon from '@mui/icons-material/Person';
 import MakerCard from '../../components/customer/MakerCard';
 import { useNavigate } from 'react-router-dom';
 
-const DUMMY_MAKERS = [
-    {
-        id: 1,
-        kitchenName: "Mom's Kitchen",
-        rating: 4.5,
-        ratingCount: 120,
-        address: 'Sector 4, Rohini',
-        meals: ['Lunch', 'Dinner'],
-        specialty: 'North Indian Thali, Rajma Chawal',
-        monthlyPrice: 2500,
-        image: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60',
-    },
-    {
-        id: 2,
-        kitchenName: 'Healthy Bites',
-        rating: 4.8,
-        ratingCount: 85,
-        address: 'Pitampura',
-        meals: ['Breakfast', 'Lunch'],
-        specialty: 'Low Oil, Keto Friendly, Salads',
-        monthlyPrice: 3500,
-        image: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60',
-    },
-    {
-        id: 3,
-        kitchenName: 'Annapurna Tiffin',
-        rating: 4.2,
-        ratingCount: 200,
-        address: 'Laxmi Nagar',
-        meals: ['Lunch', 'Dinner'],
-        specialty: 'Pure Veg Ghar ka Khana',
-        monthlyPrice: 2000,
-        image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60',
-    },
-    {
-        id: 4,
-        kitchenName: 'South Taste',
-        rating: 4.6,
-        ratingCount: 95,
-        address: 'Mayur Vihar',
-        meals: ['Breakfast', 'Dinner'],
-        specialty: 'Idli, Dosa, Uttapam',
-        monthlyPrice: 2200,
-        image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60',
-    },
-];
-
 const CustomerDashboard = () => {
     const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCategory, setSelectedCategory] = useState(0);
     const [bottomNav, setBottomNav] = useState(0);
 
+    const [ordersCount, setOrdersCount] = useState(0);
+    const [subscriptionsCount, setSubscriptionsCount] = useState(0);
+    const [loadingStats, setLoadingStats] = useState(true);
+    const [kitchens, setKitchens] = useState([]);
+
+    useEffect(() => {
+        const fetchDashboardStats = async () => {
+            try {
+                const token = localStorage.getItem('swaad_token');
+                const headers = {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                };
+
+                const [ordersRes, subsRes] = await Promise.all([
+                    fetch('http://localhost:5000/api/orders/my', { headers }),
+                    fetch('http://localhost:5000/api/subscriptions/my', { headers })
+                ]);
+
+                if (ordersRes.ok) {
+                    const data = await ordersRes.json();
+                    setOrdersCount(data.total || 0);
+                }
+                
+                if (subsRes.ok) {
+                    const data = await subsRes.json();
+                    setSubscriptionsCount(data.count || 0);
+                }
+            } catch (error) {
+                console.error("Failed to fetch dashboard stats", error);
+            } finally {
+                setLoadingStats(false);
+            }
+        };
+
+        const fetchKitchens = async () => {
+            try {
+                const res = await fetch('http://localhost:5000/api/kitchens');
+                if (res.ok) {
+                    const data = await res.json();
+                    setKitchens(data.kitchens || []);
+                }
+            } catch (err) {
+                console.error('Failed to fetch kitchens', err);
+            }
+        };
+
+        fetchDashboardStats();
+        fetchKitchens();
+    }, []);
+
     const categories = ['All', 'Breakfast', 'Lunch', 'Dinner', 'Veg Only'];
 
-    const filteredMakers = DUMMY_MAKERS.filter((maker) => {
+    const mappedKitchens = kitchens.map(k => ({
+        id: k._id,
+        kitchenName: k.name,
+        rating: k.rating || 0,
+        ratingCount: k.totalReviews || 0,
+        address: `${k.area || ''}, ${k.city || ''}`,
+        meals: k.mealTypes || [],
+        specialty: (k.cuisineTypes || []).join(', ') || 'Home Cooked Food',
+        monthlyPrice: k.startingPrice || 2000,
+        image: k.image || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&auto=format&fit=crop',
+        isVegOnly: k.isVegOnly
+    }));
+
+    const filteredMakers = mappedKitchens.filter((maker) => {
         const matchesSearch =
             maker.kitchenName.toLowerCase().includes(searchTerm.toLowerCase()) ||
             maker.specialty.toLowerCase().includes(searchTerm.toLowerCase());
-        if (selectedCategory === 0) return matchesSearch;
+        
+        if (selectedCategory === 0) return matchesSearch; // All
+        
         const categoryName = categories[selectedCategory];
+        if (categoryName === 'Veg Only') return matchesSearch && maker.isVegOnly;
+        
         return matchesSearch && maker.meals.includes(categoryName);
     });
 
     const stats = [
-        { label: 'Active Plans', value: '3', icon: <RestaurantIcon />, color: '#FF5722' },
-        { label: 'Total Savings', value: '₹450', icon: <LocalOfferIcon />, color: '#4CAF50' },
-        { label: 'Orders', value: '24', icon: <TrendingUpIcon />, color: '#2196F3' },
+        { label: 'Active Plans', value: subscriptionsCount.toString(), icon: <RestaurantIcon />, color: '#FF5722' },
+        { label: 'Total Savings', value: 'N/A', icon: <LocalOfferIcon />, color: '#4CAF50' },
+        { label: 'Orders', value: ordersCount.toString(), icon: <TrendingUpIcon />, color: '#2196F3' },
     ];
 
     return (
@@ -190,7 +212,7 @@ const CustomerDashboard = () => {
                                         {stat.icon}
                                     </Avatar>
                                     <Typography variant="h5" fontWeight="bold" sx={{ fontSize: { xs: '1.2rem', sm: '1.5rem' } }}>
-                                        {stat.value}
+                                        {loadingStats ? <CircularProgress size={20} /> : stat.value}
                                     </Typography>
                                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: '0.65rem', sm: '0.75rem' } }}>
                                         {stat.label}

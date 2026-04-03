@@ -48,13 +48,10 @@ const subscriptionSchema = new mongoose.Schema(
             of: String,
             default: {},
         },
-        // Delivery address (snapshot at time of subscription)
-        deliveryAddress: {
-            label: String,
-            street: String,
-            city: String,
-            state: String,
-            pincode: String,
+        // Delivery address
+        address: {
+            type: String,
+            required: true,
         },
         // Payment
         pricePaid: {

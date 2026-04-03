@@ -21,6 +21,7 @@ import {
     List,
     ListItem,
     ListItemText,
+    Checkbox,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
@@ -30,8 +31,6 @@ import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useNavigate, useLocation } from 'react-router-dom';
 
-const steps = ['Select Plan', 'Delivery Address', 'Payment', 'Review & Confirm'];
-
 const Checkout = () => {
     const navigate = useNavigate();
     const location = useLocation();
@@ -40,33 +39,70 @@ const Checkout = () => {
         kitchenId: 1,
     };
 
+    const intent = location.state?.intent || 'subscription';
+
+    // Determine dynamic steps based on intent
+    const steps = intent === 'order'
+        ? ['Review Item', 'Delivery Date & Address', 'Payment', 'Confirm']
+        : ['Select Plan', 'Delivery Address', 'Payment', 'Review & Confirm'];
+
     const [activeStep, setActiveStep] = useState(0);
     const [selectedPlan, setSelectedPlan] = useState('monthly');
-    const [selectedAddress, setSelectedAddress] = useState('home');
     const [selectedPayment, setSelectedPayment] = useState('card');
-    const [startDate, setStartDate] = useState('2024-10-26');
 
-    const plans = [
+    const [savedAddresses, setSavedAddresses] = React.useState([]);
+    const [selectedAddress, setSelectedAddress] = useState('new');
+    const [saveToProfile, setSaveToProfile] = useState(false);
+    
+    // Address fields
+    const [customAddress, setCustomAddress] = useState({
+        houseNumber: '', street: '', city: 'New Delhi', pincode: '110085'
+    });
+
+    React.useEffect(() => {
+        const fetchAddresses = async () => {
+            try {
+                const token = localStorage.getItem('swaad_token');
+                if(!token) return;
+                const res = await fetch('http://localhost:5000/api/users/addresses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if(res.ok) {
+                    const data = await res.json();
+                    if(data.addresses && data.addresses.length > 0) {
+                        setSavedAddresses(data.addresses);
+                        setSelectedAddress(data.addresses[0]._id);
+                    } else {
+                        setSelectedAddress('new');
+                    }
+                }
+            } catch(e) { console.error('Error fetching addresses:', e); }
+        };
+        fetchAddresses();
+    }, []);
+
+    // Set a sensible default start date (tomorrow)
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const [startDate, setStartDate] = useState(tomorrow.toISOString().split('T')[0]);
+
+    // Get plans dynamically from kitchen
+    const plans = kitchenData.plans || [
         {
             id: 'weekly',
             name: 'Weekly Plan',
-            price: 800,
+            price: kitchenData.startingPrice ? kitchenData.startingPrice * 7 : 800,
             period: 'week',
-            features: ['Mon–Sat Lunch', '2 Rotis, Dal, Sabzi, Rice', 'Rotational Menu'],
+            features: ['Mon–Sat Lunch', 'Rotational Menu'],
         },
         {
             id: 'monthly',
             name: 'Monthly Plan',
-            price: 2800,
+            price: kitchenData.startingPrice ? kitchenData.startingPrice * 26 : 2800,
             period: 'month',
-            features: ['Mon–Sat Lunch', '3 Rotis, Dal, Two Sabzis, Rice, Salad', 'Dessert on Fridays'],
+            features: ['Mon–Sat Lunch', 'Includes Weekends'],
             popular: true,
         },
-    ];
-
-    const addresses = [
-        { id: 'home', label: 'Home', detail: 'Flat 204, Building A, Sector 4, Rohini, New Delhi – 110085' },
-        { id: 'office', label: 'Office', detail: 'Tower B, 5th Floor, Cyber City, Gurugram – 122002' },
     ];
 
     const paymentMethods = [
@@ -76,35 +112,144 @@ const Checkout = () => {
     ];
 
     const selectedPlanData = plans.find((p) => p.id === selectedPlan);
-    const selectedAddressData = addresses.find((a) => a.id === selectedAddress);
+
+    let fullAddress = '';
+    if (selectedAddress === 'new') {
+        fullAddress = `${customAddress.houseNumber}, ${customAddress.street}, ${customAddress.city}, ${customAddress.pincode}`;
+    } else {
+        const savedData = savedAddresses.find(a => a._id === selectedAddress);
+        if (savedData) fullAddress = savedData.street;
+    }
 
     const handleNext = () => setActiveStep((prev) => prev + 1);
     const handleBack = () => setActiveStep((prev) => prev - 1);
 
-    const handleConfirm = () => {
-        navigate('/customer/order-confirmation', {
-            state: {
-                kitchenName: kitchenData.kitchenName,
-                planType: selectedPlanData?.name,
-                startDate: new Date(startDate).toLocaleDateString('en-IN', {
-                    day: 'numeric', month: 'long', year: 'numeric',
-                }),
-                totalPaid: selectedPlanData?.price,
-                paymentMethod: paymentMethods.find((p) => p.id === selectedPayment)?.label,
-                weeklySchedule: {
-                    Mon: 'Veg Thali + Side',
-                    Tue: 'Chicken Curry + Rice',
-                    Wed: 'Rajma Chawal',
-                    Thu: 'Dal Makhani + Roti',
-                    Fri: 'Fish Fry + Pulao',
-                    Sat: 'Special Brunch',
-                    Sun: 'No Service',
-                },
-            },
-        });
+    const handleConfirm = async () => {
+        const token = localStorage.getItem('swaad_token');
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        };
+
+        if (selectedAddress === 'new') {
+            if (!customAddress.houseNumber || !customAddress.street || !customAddress.city || !customAddress.pincode) {
+                alert("Please fill out all address fields.");
+                return;
+            }
+
+            if (saveToProfile) {
+                try {
+                    await fetch('http://localhost:5000/api/users/addresses', {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify({
+                            label: 'Home',
+                            street: fullAddress,
+                            city: customAddress.city,
+                            state: 'Delhi',
+                            pincode: customAddress.pincode,
+                            isDefault: false
+                        })
+                    });
+                } catch (e) {
+                    console.error("Could not save address to profile");
+                }
+            }
+        } else {
+            if (!fullAddress) {
+                alert("Please select a valid address.");
+                return;
+            }
+        }
+
+        try {
+            if (intent === 'order') {
+                const res = await fetch('http://localhost:5000/api/orders', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        kitchenId: kitchenData.kitchenId,
+                        items: [{
+                            menuItem: kitchenData.selectedItem._id,
+                            name: kitchenData.selectedItem.name,
+                            quantity: 1,
+                            price: kitchenData.selectedItem.price
+                        }],
+                        deliveryDate: startDate,
+                        address: fullAddress,
+                        totalAmount: kitchenData.selectedItem.price
+                    })
+                });
+
+                if (res.ok) {
+                    navigate('/customer/order-confirmation', {
+                        state: {
+                            kitchenName: kitchenData.kitchenName,
+                            planType: 'Single Order: ' + kitchenData.selectedItem.name,
+                            startDate: startDate,
+                            totalPaid: kitchenData.selectedItem.price,
+                            paymentMethod: selectedPayment,
+                            intent: 'order'
+                        }
+                    });
+                } else {
+                    const error = await res.json();
+                    alert(error.message || 'Failed to complete order');
+                }
+
+            } else {
+                const res = await fetch('http://localhost:5000/api/subscriptions', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        kitchenId: kitchenData.kitchenId,
+                        planType: selectedPlan,
+                        startDate: startDate,
+                        address: fullAddressString,
+                        pricePaid: selectedPlanData?.price,
+                        paymentMethod: selectedPayment
+                    })
+                });
+
+                if (res.ok) {
+                    const selectedPlanObj = plans.find(p => p.id === selectedPlan);
+                    navigate('/customer/order-confirmation', {
+                        state: {
+                            kitchenName: kitchenData.kitchenName,
+                            planType: selectedPlanObj ? selectedPlanObj.name : 'Subscription Plan',
+                            startDate: startDate,
+                            totalPaid: selectedPlanObj ? selectedPlanObj.price : 0,
+                            paymentMethod: selectedPayment,
+                            intent: 'subscription'
+                        }
+                    });
+                } else {
+                    const error = await res.json();
+                    alert(error.message || 'Failed to complete subscription');
+                }
+            }
+        } catch (error) {
+            console.error('Checkout error:', error);
+            alert('An error occurred during checkout.');
+        }
     };
 
     // ── Step 1: Plan Selection ──────────────────────────────────────────────────
+    const SingleItemStep = () => (
+        <Box>
+            <Typography variant="h6" fontWeight="bold" gutterBottom>Review Item</Typography>
+            <Card sx={{ mb: 2, borderRadius: 3, border: '2px solid #E0E0E0' }}>
+                <CardContent sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Box>
+                        <Typography fontWeight="bold" variant="h6">{kitchenData.selectedItem?.name}</Typography>
+                        <Typography variant="body2" color="text.secondary">{kitchenData.kitchenName}</Typography>
+                    </Box>
+                    <Typography variant="h5" color="primary" fontWeight="bold">₹{kitchenData.selectedItem?.price}</Typography>
+                </CardContent>
+            </Card>
+        </Box>
+    );
+
     const PlanStep = () => (
         <Box>
             <Typography variant="h6" fontWeight="bold" gutterBottom>
@@ -159,52 +304,52 @@ const Checkout = () => {
                     </Card>
                 ))}
             </RadioGroup>
-
-            <TextField
-                fullWidth
-                label="Start Date"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                InputLabelProps={{ shrink: true }}
-                sx={{ mt: 1 }}
-            />
         </Box>
     );
 
     // ── Step 2: Address ─────────────────────────────────────────────────────────
     const AddressStep = () => (
         <Box>
+            <TextField
+                fullWidth
+                label={intent === 'order' ? "Delivery Date" : "Start Date"}
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                sx={{ mb: 3 }}
+            />
+
             <Typography variant="h6" fontWeight="bold" gutterBottom>
                 Select Delivery Address
             </Typography>
             <RadioGroup value={selectedAddress} onChange={(e) => setSelectedAddress(e.target.value)}>
-                {addresses.map((addr) => (
+                {savedAddresses.map((addr) => (
                     <Card
-                        key={addr.id}
-                        onClick={() => setSelectedAddress(addr.id)}
+                        key={addr._id}
+                        onClick={() => setSelectedAddress(addr._id)}
                         sx={{
                             mb: 2,
                             borderRadius: 3,
                             border: '2px solid',
-                            borderColor: selectedAddress === addr.id ? '#FF5722' : '#E0E0E0',
+                            borderColor: selectedAddress === addr._id ? '#FF5722' : '#E0E0E0',
                             cursor: 'pointer',
                             transition: 'all 0.2s',
-                            bgcolor: selectedAddress === addr.id ? '#FFF3E0' : 'white',
+                            bgcolor: selectedAddress === addr._id ? '#FFF3E0' : 'white',
                         }}
                     >
                         <CardContent>
                             <FormControlLabel
-                                value={addr.id}
+                                value={addr._id}
                                 control={<Radio sx={{ '&.Mui-checked': { color: '#FF5722' } }} />}
                                 label={
                                     <Box>
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                             <LocationOnIcon sx={{ color: '#FF5722', fontSize: 18 }} />
-                                            <Typography fontWeight="bold">{addr.label}</Typography>
+                                            <Typography fontWeight="bold">{addr.label || 'Saved Address'}</Typography>
                                         </Box>
                                         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                                            {addr.detail}
+                                            {addr.street}
                                         </Typography>
                                     </Box>
                                 }
@@ -212,10 +357,71 @@ const Checkout = () => {
                         </CardContent>
                     </Card>
                 ))}
+
+                <Card
+                    onClick={() => setSelectedAddress('new')}
+                    sx={{
+                        mb: 2, borderRadius: 3, border: '2px solid',
+                        borderColor: selectedAddress === 'new' ? '#FF5722' : '#E0E0E0',
+                        cursor: 'pointer', transition: 'all 0.2s',
+                        bgcolor: selectedAddress === 'new' ? '#FFF3E0' : 'white',
+                    }}
+                >
+                    <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+                        <FormControlLabel
+                            value="new"
+                            control={<Radio sx={{ '&.Mui-checked': { color: '#FF5722' } }} />}
+                            label={<Typography fontWeight="bold" color="primary">+ Add New Address</Typography>}
+                        />
+                    </CardContent>
+                </Card>
             </RadioGroup>
-            <Button variant="outlined" fullWidth sx={{ borderRadius: 2, borderColor: '#FF5722', color: '#FF5722' }}>
-                + Add New Address
-            </Button>
+
+            {selectedAddress === 'new' && (
+                <Paper sx={{ p: 2, border: '1px solid #FF5722', borderRadius: 2, mt: 1 }}>
+                    <Typography fontWeight="bold" gutterBottom>Enter New Address Details</Typography>
+                    <Grid container spacing={2}>
+                        <Grid item xs={12}>
+                            <TextField 
+                                fullWidth required 
+                                label="House/Flat/Block No." 
+                                value={customAddress.houseNumber} 
+                                onChange={e => setCustomAddress({...customAddress, houseNumber: e.target.value})} 
+                            />
+                        </Grid>
+                        <Grid item xs={12}>
+                            <TextField 
+                                fullWidth required 
+                                label="Street/Area" 
+                                value={customAddress.street} 
+                                onChange={e => setCustomAddress({...customAddress, street: e.target.value})} 
+                            />
+                        </Grid>
+                        <Grid item xs={6}>
+                            <TextField 
+                                fullWidth 
+                                label="City" 
+                                value={customAddress.city} 
+                                onChange={e => setCustomAddress({...customAddress, city: e.target.value})} 
+                            />
+                        </Grid>
+                        <Grid item xs={6}>
+                            <TextField 
+                                fullWidth 
+                                label="Pincode" 
+                                value={customAddress.pincode} 
+                                onChange={e => setCustomAddress({...customAddress, pincode: e.target.value})} 
+                            />
+                        </Grid>
+                        <Grid item xs={12}>
+                            <FormControlLabel
+                                control={<Checkbox checked={saveToProfile} onChange={e => setSaveToProfile(e.target.checked)} sx={{ color: '#FF5722', '&.Mui-checked': { color: '#FF5722' } }} />}
+                                label={<Typography variant="body2">Save this address to my profile for future orders</Typography>}
+                            />
+                        </Grid>
+                    </Grid>
+                </Paper>
+            )}
         </Box>
     );
 
@@ -292,9 +498,12 @@ const Checkout = () => {
 
             {[
                 { label: 'Kitchen', value: kitchenData.kitchenName },
-                { label: 'Plan', value: `${selectedPlanData?.name} – ₹${selectedPlanData?.price}/${selectedPlanData?.period}` },
-                { label: 'Start Date', value: new Date(startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) },
-                { label: 'Delivery Address', value: selectedAddressData?.detail },
+                {
+                    label: intent === 'order' ? 'Items' : 'Plan',
+                    value: intent === 'order' ? kitchenData.selectedItem?.name : `${selectedPlanData?.name} – ₹${selectedPlanData?.price}/${selectedPlanData?.period}`
+                },
+                { label: intent === 'order' ? 'Delivery Date' : 'Start Date', value: new Date(startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) },
+                { label: 'Delivery Address', value: fullAddress },
                 { label: 'Payment Method', value: paymentMethods.find((p) => p.id === selectedPayment)?.label },
             ].map((row) => (
                 <Box key={row.label} sx={{ mb: 2 }}>
@@ -322,13 +531,15 @@ const Checkout = () => {
                     Total Amount
                 </Typography>
                 <Typography variant="h5" fontWeight="bold" color="primary">
-                    ₹{selectedPlanData?.price}
+                    ₹{intent === 'order' ? kitchenData.selectedItem?.price : selectedPlanData?.price}
                 </Typography>
             </Paper>
         </Box>
     );
 
-    const stepContent = [<PlanStep />, <AddressStep />, <PaymentStep />, <ReviewStep />];
+    const stepContent = intent === 'order'
+        ? [SingleItemStep(), AddressStep(), PaymentStep(), ReviewStep()]
+        : [PlanStep(), AddressStep(), PaymentStep(), ReviewStep()];
 
     return (
         <Box sx={{ minHeight: '100vh', bgcolor: '#F5F5F5', pb: 4 }}>

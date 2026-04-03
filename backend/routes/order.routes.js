@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+    createOrder,
     getMyOrders,
     getKitchenOrders,
     getDeliveryOrders,
@@ -14,6 +15,9 @@ router.use(protect);
 
 // Customer: view own order history
 router.get('/my', authorize('customer'), getMyOrders);
+
+// Customer: create new one-time order
+router.post('/', authorize('customer'), createOrder);
 
 // Maker: view orders for their kitchen
 router.get('/kitchen', authorize('maker'), getKitchenOrders);

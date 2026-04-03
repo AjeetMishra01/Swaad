@@ -24,20 +24,12 @@ const OrderConfirmation = () => {
 
     // Get order details from navigation state or use dummy data
     const orderDetails = location.state || {
-        kitchenName: "Mama's Kitchen",
-        planType: 'Monthly Lunch Plan',
-        startDate: 'October 26, 2024',
-        totalPaid: 220.00,
+        kitchenName: "Swaad Kitchen",
+        planType: 'Meal Plan',
+        startDate: new Date().toLocaleDateString(),
+        totalPaid: 0,
         paymentMethod: 'Credit Card',
-        weeklySchedule: {
-            Mon: 'Veg Thali + Side',
-            Tue: 'Chicken Curry + Rice',
-            Wed: 'Rajma Chawal',
-            Thu: 'Dal Makhani + Roti',
-            Fri: 'Fish Fry + Pulao',
-            Sat: 'Special Brunch',
-            Sun: 'No Service',
-        },
+        intent: 'subscription' // default fallback
     };
 
     // Confetti effect using CSS
@@ -107,7 +99,7 @@ const OrderConfirmation = () => {
                         <CheckCircleIcon sx={{ fontSize: 60, color: 'white' }} />
                     </Avatar>
                     <Typography variant="h3" fontWeight="bold" gutterBottom>
-                        Subscription Confirmed!
+                        {orderDetails.intent === 'order' ? 'Order Confirmed!' : 'Subscription Confirmed!'}
                     </Typography>
                     <Typography variant="h6" color="text.secondary">
                         Your delicious home-cooked meals are on the way!
@@ -140,28 +132,18 @@ const OrderConfirmation = () => {
                         <strong>Start Date:</strong> {orderDetails.startDate}
                     </Typography>
 
-                    <Divider sx={{ my: 2 }} />
-
-                    {/* Weekly Schedule */}
-                    <Typography variant="h6" fontWeight="bold" gutterBottom>
-                        Weekly Schedule Breakdown
-                    </Typography>
-                    <TableContainer>
-                        <Table size="small">
-                            <TableBody>
-                                {Object.entries(orderDetails.weeklySchedule).map(([day, meal]) => (
-                                    <TableRow key={day}>
-                                        <TableCell sx={{ fontWeight: 'bold', borderBottom: '1px solid #E0E0E0' }}>
-                                            {day}:
-                                        </TableCell>
-                                        <TableCell sx={{ borderBottom: '1px solid #E0E0E0' }}>
-                                            {meal}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
+                    {orderDetails.intent === 'subscription' && (
+                        <>
+                            <Divider sx={{ my: 2 }} />
+                            {/* Schedule Disclaimer */}
+                            <Typography variant="h6" fontWeight="bold" gutterBottom>
+                                Weekly Schedule Note
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                Your tiffin will be delivered based on the Kitchen's operating schedule. You will receive SMS notifications when your meal is dispatched!
+                            </Typography>
+                        </>
+                    )}
 
                     <Divider sx={{ my: 2 }} />
 
@@ -170,7 +152,7 @@ const OrderConfirmation = () => {
                         Payment Details
                     </Typography>
                     <Typography variant="h5" fontWeight="bold" color="primary">
-                        Total Paid: ${orderDetails.totalPaid.toFixed(2)}{' '}
+                        Total Paid: ₹{orderDetails.totalPaid.toFixed(2)}{' '}
                         <Typography component="span" variant="body2" color="text.secondary">
                             (via {orderDetails.paymentMethod})
                         </Typography>

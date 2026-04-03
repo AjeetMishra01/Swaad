@@ -14,7 +14,7 @@ const createSubscription = asyncHandler(async (req, res) => {
         deliveryDays,
         mealType,
         weeklySchedule,
-        deliveryAddress,
+        address,
         pricePaid,
         paymentMethod,
     } = req.body;
@@ -39,7 +39,7 @@ const createSubscription = asyncHandler(async (req, res) => {
         deliveryDays,
         mealType,
         weeklySchedule,
-        deliveryAddress,
+        address,
         pricePaid,
         paymentMethod,
         paymentStatus: 'paid',

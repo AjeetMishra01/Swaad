@@ -45,13 +45,10 @@ const orderSchema = new mongoose.Schema(
             enum: ['pending', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled'],
             default: 'pending',
         },
-        // Delivery address (snapshot)
-        deliveryAddress: {
-            label: String,
-            street: String,
-            city: String,
-            state: String,
-            pincode: String,
+        // Delivery address
+        address: {
+            type: String,
+            required: true,
         },
         // Timestamps for status changes
         confirmedAt: Date,

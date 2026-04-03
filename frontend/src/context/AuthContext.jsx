@@ -17,14 +17,18 @@ export const AuthProvider = ({ children }) => {
         setLoading(false);
     }, []);
 
-    const login = (userData) => {
+    const login = (userData, token) => {
         setUser(userData);
         localStorage.setItem('swaad_user', JSON.stringify(userData));
+        if (token) {
+            localStorage.setItem('swaad_token', token);
+        }
     };
 
     const logout = () => {
         setUser(null);
         localStorage.removeItem('swaad_user');
+        localStorage.removeItem('swaad_token');
     };
 
     // Dummy login for testing

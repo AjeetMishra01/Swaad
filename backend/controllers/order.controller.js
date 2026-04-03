@@ -146,4 +146,47 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
     res.status(200).json({ success: true, order });
 });
 
-module.exports = { getMyOrders, getKitchenOrders, getDeliveryOrders, getOrderById, updateOrderStatus };
+// @desc    Create a new one-time order
+// @route   POST /api/orders
+// @access  Private (customer)
+const createOrder = asyncHandler(async (req, res) => {
+    const {
+        kitchenId,
+        items,
+        deliveryDate,
+        mealType,
+        address,
+        totalAmount,
+        specialInstructions
+    } = req.body;
+
+    const kitchen = await Kitchen.findById(kitchenId);
+    if (!kitchen || !kitchen.isActive) {
+        return res.status(404).json({ success: false, message: 'Kitchen not found or inactive' });
+    }
+
+    const order = await Order.create({
+        customer: req.user._id,
+        kitchen: kitchenId,
+        items,
+        deliveryDate: new Date(deliveryDate),
+        mealType: mealType || 'Lunch',
+        address,
+        totalAmount,
+        specialInstructions,
+        status: 'pending'
+    });
+
+    // Notify maker
+    await Notification.create({
+        recipient: kitchen.owner,
+        type: 'order_confirmed',
+        title: 'New Order Received',
+        message: `You have a new one-time order from a customer for ${new Date(deliveryDate).toDateString()}.`,
+        relatedOrder: order._id,
+    });
+
+    res.status(201).json({ success: true, order });
+});
+
+module.exports = { createOrder, getMyOrders, getKitchenOrders, getDeliveryOrders, getOrderById, updateOrderStatus };

@@ -6,15 +6,37 @@ import { useAuth } from '../../context/AuthContext';
 
 const Signup = () => {
     const navigate = useNavigate();
-    const { dummyLogin } = useAuth(); // We can reuse dummyLogin for now to simulate auto-login on signup
+    const { login } = useAuth(); 
     const [role, setRole] = useState('customer');
+    const [name, setName] = useState('');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
 
-    const handleSignup = (e) => {
+    const handleSignup = async (e) => {
         e.preventDefault();
-        // In a real app, we would call a signup API here.
-        // For now, we'll simulate a successful signup and login.
-        dummyLogin(role);
-        navigate(`/${role}/dashboard`);
+        try {
+            const response = await fetch('http://localhost:5000/api/auth/register', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ name, email, password, role }),
+            });
+            
+            const data = await response.json();
+            console.log('Signup response:', data);
+
+            if (response.ok && data.success) {
+                alert('Signup successful');
+                login(data.user, data.token);
+                navigate(`/${role}/dashboard`);
+            } else {
+                alert(data.message || 'Signup failed');
+            }
+        } catch (error) {
+            console.error('Signup error:', error);
+            alert('An error occurred during signup');
+        }
     };
 
     return (
@@ -42,9 +64,9 @@ const Signup = () => {
 
                     <form onSubmit={handleSignup}>
                         <Stack spacing={2} sx={{ mt: 2 }}>
-                            <TextField label="Full Name" variant="outlined" fullWidth required />
-                            <TextField label="Email Address" type="email" variant="outlined" fullWidth required />
-                            <TextField label="Password" type="password" variant="outlined" fullWidth required />
+                            <TextField label="Full Name" variant="outlined" fullWidth required value={name} onChange={(e) => setName(e.target.value)} />
+                            <TextField label="Email Address" type="email" variant="outlined" fullWidth required value={email} onChange={(e) => setEmail(e.target.value)} />
+                            <TextField label="Password" type="password" variant="outlined" fullWidth required value={password} onChange={(e) => setPassword(e.target.value)} />
 
                             <TextField
                                 select
